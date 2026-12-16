@@ -9,11 +9,11 @@
 
 | Champ | Valeur |
 |---|---|
-| Promotion | |
+| Promotion |Dsp 6 |
 | Groupe (numéro ou nom) | |
-| Lien du dépôt Git | |
-| SGBD choisi (MySQL ou PostgreSQL) | |
-| Heure de début du TP | |
+| Lien du dépôt Git |https://github.com/riana-svg1507/examen-20261216.git |
+| SGBD choisi (MySQL ou PostgreSQL) |Sqlite |
+| Heure de début du TP |8:50 |
 | Heure de fin du TP | |
 
 ### Membres du binôme
@@ -21,7 +21,7 @@
 | Nom et prénom | Numéro d'étudiant | Adresse e-mail | Compte Git |
 |---|---|---|---|
 | Étudiant 1 | | | |
-| Étudiant 2 | | | |
+| Razafindrabe Bam Tsiky My Tia |ETU 005006 |mytiabam@gmail.com |mytiabam |
 
 ---
 
