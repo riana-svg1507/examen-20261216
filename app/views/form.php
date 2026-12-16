@@ -9,3 +9,4 @@
   <p><label>Gasoil<br><input name="gasoil" required autofocus></label></p>
   <button>Ajouter</button>
 </form>
+<?php $content = ob_get_clean(); include __DIR__ . '/layout.php'; ?>
