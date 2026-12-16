@@ -1,329 +1,277 @@
-<?php
-$pdo = new PDO('sqlite:' . __DIR__ . '/app.sqlite');
 
+<?php
+
+$pdo = new PDO('sqlite:' . __DIR__ . '/app.sqlite');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-// Activer les cles etrangeres
 $pdo->exec('PRAGMA foreign_keys = ON');
 
 $pdo->exec('DROP TABLE IF EXISTS salaire');
-$pdo->exec('DROP TABLE IF EXISTS tournee');
+$pdo->exec('DROP TABLE IF EXISTS intervention');
 $pdo->exec('DROP TABLE IF EXISTS panne');
 $pdo->exec('DROP TABLE IF EXISTS affectation');
 $pdo->exec('DROP TABLE IF EXISTS parametre_salaire');
-$pdo->exec('DROP TABLE IF EXISTS zone');
-$pdo->exec('DROP TABLE IF EXISTS moto');
-$pdo->exec('DROP TABLE IF EXISTS livreur');
-$pdo->exec('DROP TABLE IF EXISTS depot');
+$pdo->exec('DROP TABLE IF EXISTS parcelle');
+$pdo->exec('DROP TABLE IF EXISTS chauffeur');
+$pdo->exec('DROP TABLE IF EXISTS tracteur');
 
-$pdo->exec('
-CREATE TABLE depot (
-    id_depot INTEGER PRIMARY KEY AUTOINCREMENT,
-    nom_depot TEXT NOT NULL,
-    adresse TEXT
-)');
+$pdo->exec("
+    CREATE TABLE tracteur (
+        id_tracteur INTEGER PRIMARY KEY AUTOINCREMENT,
+        numero TEXT NOT NULL UNIQUE,
+        recette_minimum REAL NOT NULL CHECK (recette_minimum >= 0)
+    )
+");
 
-$pdo->exec('
-CREATE TABLE zone (
-    id_zone INTEGER PRIMARY KEY AUTOINCREMENT,
-    nom_zone TEXT NOT NULL,
-    distance_aller_km REAL NOT NULL CHECK(distance_aller_km > 0),
-    id_depot INTEGER NOT NULL,
+$pdo->exec("
+    CREATE TABLE chauffeur (
+        id_chauffeur INTEGER PRIMARY KEY AUTOINCREMENT,
+        nom TEXT NOT NULL,
+        prenom TEXT NOT NULL
+    )
+");
 
-    FOREIGN KEY (id_depot) REFERENCES depot(id_depot),
-
-    UNIQUE(nom_zone, id_depot)
-)');
-
-$pdo->exec('
-CREATE TABLE moto (
-    id_moto INTEGER PRIMARY KEY AUTOINCREMENT,
-    modele TEXT
-)');
-
-$pdo->exec('
-CREATE TABLE livreur (
-    id_livreur INTEGER PRIMARY KEY AUTOINCREMENT,
+$pdo->exec("
+    CREATE TABLE parcelle (
+    id_parcelle INTEGER PRIMARY KEY AUTOINCREMENT,
     nom TEXT NOT NULL,
-    prenom TEXT NOT NULL,
-    telephone TEXT UNIQUE
-)');
+    superficie REAL NOT NULL
+    )
+");
 
-$pdo->exec('
-CREATE TABLE affectation (
-    id_affectation INTEGER PRIMARY KEY AUTOINCREMENT,
-    date_affectation TEXT NOT NULL,
-    id_livreur INTEGER NOT NULL,
-    id_moto INTEGER NOT NULL,
+$pdo->exec("
+    CREATE TABLE affectation (
+        id_affectation INTEGER PRIMARY KEY AUTOINCREMENT,
+        date_jour TEXT NOT NULL,
+        id_tracteur INTEGER NOT NULL,
+        id_chauffeur INTEGER NOT NULL,
 
-    FOREIGN KEY (id_livreur) REFERENCES livreur(id_livreur),
-    FOREIGN KEY (id_moto) REFERENCES moto(id_moto),
+        UNIQUE (date_jour, id_chauffeur),
+        UNIQUE (date_jour, id_tracteur),
 
-    UNIQUE(date_affectation, id_livreur),
-    UNIQUE(date_affectation, id_moto)
-)');
+        FOREIGN KEY (id_tracteur) REFERENCES tracteur(id_tracteur),
+        FOREIGN KEY (id_chauffeur) REFERENCES chauffeur(id_chauffeur)
+    )
+");
 
-$pdo->exec('
-CREATE TABLE tournee (
-    id_tournee INTEGER PRIMARY KEY AUTOINCREMENT,
-    date_heure_debut TEXT NOT NULL,
-    date_heure_fin TEXT NOT NULL,
-    recette INTEGER NOT NULL DEFAULT 0 CHECK(recette >= 0),
-    carburant INTEGER NOT NULL DEFAULT 0 CHECK(carburant >= 0),
-    distance_km REAL NOT NULL CHECK(distance_km > 0),
+$pdo->exec("
+    CREATE TABLE intervention (
+        id_intervention INTEGER PRIMARY KEY AUTOINCREMENT,
+        id_affectation INTEGER NOT NULL,
+        id_parcelle INTEGER NOT NULL,
+        date_heure_debut TEXT NOT NULL,
+        date_heure_fin TEXT NOT NULL,
+        recette REAL NOT NULL CHECK (recette >= 0),
+        montant_gasoil REAL NOT NULL CHECK (montant_gasoil >= 0),
 
-    id_affectation INTEGER NOT NULL,
-    id_zone INTEGER NOT NULL,
+        CHECK (date_heure_debut < date_heure_fin),
 
-    FOREIGN KEY (id_affectation)
-        REFERENCES affectation(id_affectation),
+        FOREIGN KEY (id_affectation) REFERENCES affectation(id_affectation),
+        FOREIGN KEY (id_parcelle) REFERENCES parcelle(id_parcelle)
+    )
+");
 
-    FOREIGN KEY (id_zone)
-        REFERENCES zone(id_zone),
+$pdo->exec("
+    CREATE TABLE panne (
+        id_panne INTEGER PRIMARY KEY AUTOINCREMENT,
+        date_debut TEXT NOT NULL,
+        date_fin TEXT,
+        id_tracteur INTEGER NOT NULL,
 
-    CHECK(date_heure_fin >= date_heure_debut)
-)');
+        CHECK (date_fin IS NULL OR date_fin > date_debut),
 
-$pdo->exec('
-CREATE TABLE panne (
-    id_panne INTEGER PRIMARY KEY AUTOINCREMENT,
-    date_debut TEXT NOT NULL,
-    date_fin TEXT,
-    motif TEXT,
-    id_moto INTEGER NOT NULL,
+        FOREIGN KEY (id_tracteur) REFERENCES tracteur(id_tracteur)
+    )
+");
 
-    FOREIGN KEY (id_moto) REFERENCES moto(id_moto),
+$pdo->exec("
+    CREATE TABLE parametre_salaire (
+        id_parametre INTEGER PRIMARY KEY AUTOINCREMENT,
+        date_debut TEXT NOT NULL UNIQUE,
+        taux_bas REAL NOT NULL,
+        taux_haut REAL NOT NULL,
 
-    CHECK(date_fin IS NULL OR date_fin >= date_debut)
-)');
+        CHECK (taux_bas >= 0 AND taux_bas <= 100),
+        CHECK (taux_haut >= 0 AND taux_haut <= 100)
+    )
+");
 
-$pdo->exec('
-CREATE TABLE parametre_salaire (
-    id_parametre INTEGER PRIMARY KEY AUTOINCREMENT,
-    date_debut TEXT NOT NULL UNIQUE,
-    taux_bas REAL NOT NULL CHECK(taux_bas >= 0 AND taux_bas <= 100),
-    taux_haut REAL NOT NULL CHECK(taux_haut >= 0 AND taux_haut <= 100),
-    versement_minimum INTEGER NOT NULL CHECK(versement_minimum >= 0),
+$pdo->exec("
+    CREATE TABLE salaire (
+        id_salaire INTEGER PRIMARY KEY AUTOINCREMENT,
+        recette_journaliere REAL NOT NULL,
+        recette_minimum_appliquee REAL NOT NULL,
+        taux_applique REAL NOT NULL,
+        montant_salaire REAL NOT NULL,
+        date_calcul TEXT NOT NULL,
+        id_affectation INTEGER NOT NULL UNIQUE,
+        id_parametre INTEGER NOT NULL,
 
-    CHECK(taux_bas <= taux_haut)
-)');
+        FOREIGN KEY (id_affectation) REFERENCES affectation(id_affectation),
+        FOREIGN KEY (id_parametre) REFERENCES parametre_salaire(id_parametre)
+    )
+");
 
-$pdo->exec('
-CREATE TABLE salaire (
-    id_salaire INTEGER PRIMARY KEY AUTOINCREMENT,
-    date_salaire TEXT NOT NULL,
-    montant_versement INTEGER NOT NULL CHECK(montant_versement >= 0),
-    taux_applique REAL NOT NULL CHECK(taux_applique >= 0 AND taux_applique <= 100),
-    minimum_applique INTEGER NOT NULL CHECK(minimum_applique >= 0),
-    montant_salaire INTEGER NOT NULL CHECK(montant_salaire >= 0),
+$tracteurs = [
+    [1, 'T001', 200000],
+    [2, 'T002', 180000],
+    [3, 'T003', 220000]
+];
 
-    id_affectation INTEGER NOT NULL UNIQUE,
-    id_parametre INTEGER NOT NULL,
+$req = $pdo->prepare("
+    INSERT INTO tracteur
+    (id_tracteur, numero,recette_minimum)
+    VALUES (?, ?, ?)
+");
 
-    FOREIGN KEY (id_affectation)
-        REFERENCES affectation(id_affectation),
-
-    FOREIGN KEY (id_parametre)
-        REFERENCES parametre_salaire(id_parametre)
-)');
-
-$st = $pdo->prepare('
-INSERT INTO depot (nom_depot, adresse)
-VALUES (?, ?)
-');
-
-foreach ([
-    ['Depot Analakely', 'Analakely, Antananarivo'],
-    ['Depot Ivandry', 'Ivandry, Antananarivo']
-] as $row) {
-    $st->execute($row);
+foreach ($tracteurs as $t) {
+    $req->execute($t);
 }
 
-$st = $pdo->prepare('
-INSERT INTO zone (nom_zone, distance_aller_km, id_depot)
-VALUES (?, ?, ?)
-');
+$chauffeurs = [
+    [1, 'Rakoto', 'Jean'],
+    [2, 'Rabe', 'Paul'],
+    [3, 'Randria', 'Koto']
+];
 
-foreach ([
-    ['Analakely', 5, 1],
-    ['Ivandry', 8, 1],
-    ['Ambohijatovo', 3, 1],
-    ['Ankorondrano', 4, 2],
-    ['Analakely', 9, 2]
-] as $row) {
-    $st->execute($row);
+$req = $pdo->prepare("
+    INSERT INTO chauffeur
+    (id_chauffeur, nom, prenom)
+    VALUES (?, ?, ?)
+");
+
+foreach ($chauffeurs as $c) {
+    $req->execute($c);
 }
 
-$st = $pdo->prepare('
-INSERT INTO moto (modele)
-VALUES (?)
-');
+$parcelles = [
+    ['Parcelle Antanety', 2.5],
+    ['Parcelle Vinaninkarena', 3.0],
+    ['Parcelle Ambohimena', 1.8],
+    ['Parcelle Soanindrariny', 4.2],
+    ['Parcelle Andranomanelatra', 2.0]
+];
 
-foreach ([
-    ['Crypton'],
-    ['Honda Wave'],
-    ['Suzuki Smash']
-] as $row) {
-    $st->execute($row);
+$req = $pdo->prepare('INSERT INTO parcelle (nom, superficie) VALUES (?, ?)');
+
+foreach ($parcelles as $parcelle) {
+    $req->execute($parcelle);
 }
 
-$st = $pdo->prepare('
-INSERT INTO livreur (nom, prenom, telephone)
-VALUES (?, ?, ?)
-');
+$affectations = [
+    [1, '2026-12-01', 1, 1],
+    [2, '2026-12-01', 2, 2],
+    [3, '2026-12-01', 3, 3],
 
-foreach ([
-    ['Rakoto', 'Jean', '0340000001'],
-    ['Rabe', 'Paul', '0340000002'],
-    ['Randria', 'Marie', '0340000003']
-] as $row) {
-    $st->execute($row);
-}
+    [4, '2026-12-02', 2, 1],
+    [5, '2026-12-02', 1, 2],
+    [6, '2026-12-02', 3, 3],
 
-$st = $pdo->prepare('
-INSERT INTO affectation (date_affectation, id_livreur, id_moto)
-VALUES (?, ?, ?)
-');
+    [7, '2026-12-03', 1, 1],
+    [8, '2026-12-03', 3, 2],
+    [9, '2026-12-03', 2, 3]
+];
 
-foreach ([
-    ['2026-12-01', 1, 1],
-    ['2026-12-01', 2, 2],
-    ['2026-12-02', 1, 3],
-    ['2026-12-02', 3, 2],
-    ['2026-12-03', 1, 1],
-    ['2026-12-03', 2, 3]
-] as $row) {
-    $st->execute($row);
-}
-
-$st = $pdo->prepare('
-INSERT INTO tournee (
-    date_heure_debut,
-    date_heure_fin,
-    recette,
-    carburant,
-    distance_km,
-    id_affectation,
-    id_zone
-)
-VALUES (?, ?, ?, ?, ?, ?, ?)
-');
-
-foreach ([
-    ['2026-12-01 08:00:00', '2026-12-01 09:00:00', 30000, 5000, 10, 1, 1],
-    ['2026-12-01 10:00:00', '2026-12-01 11:00:00', 25000, 4000, 16, 1, 2],
-    ['2026-12-01 08:30:00', '2026-12-01 09:30:00', 20000, 3500, 6, 2, 3],
-    ['2026-12-02 08:00:00', '2026-12-02 09:00:00', 40000, 6000, 8, 3, 1],
-    ['2026-12-02 10:00:00', '2026-12-02 11:00:00', 35000, 5000, 18, 3, 5],
-    ['2026-12-02 08:00:00', '2026-12-02 09:00:00', 15000, 3000, 8, 4, 4],
-    ['2026-12-03 08:00:00', '2026-12-03 09:00:00', 45000, 7000, 10, 5, 1],
-    ['2026-12-03 08:30:00', '2026-12-03 09:30:00', 30000, 5000, 6, 6, 3]
-] as $row) {
-    $st->execute($row);
-}
-
-$st = $pdo->prepare('
-INSERT INTO panne (date_debut, date_fin, motif, id_moto)
-VALUES (?, ?, ?, ?)
-');
-
-foreach ([
-    ['2026-12-05', '2026-12-07', 'Probleme de moteur', 2],
-    ['2026-12-10', null, 'Panne mecanique', 3]
-] as $row) {
-    $st->execute($row);
-}
-
-$st = $pdo->prepare('
-INSERT INTO parametre_salaire (
-    date_debut, taux_bas, taux_haut, versement_minimum
-)
-VALUES (?, ?, ?, ?)
-');
-
-foreach ([
-    ['2026-12-01', 8, 25, 50000],
-    ['2026-12-15', 10, 30, 60000]
-] as $row) {
-    $st->execute($row);
-}
-
-// Calcul automatique des salaires à partir des tournées.
-
-$affectations = $pdo->query('
-    SELECT
-        a.id_affectation,
-        a.date_affectation,
-        SUM(t.recette) AS total_recette
-    FROM affectation a
-    LEFT JOIN tournee t
-        ON t.id_affectation = a.id_affectation
-    GROUP BY a.id_affectation, a.date_affectation
-')->fetchAll(PDO::FETCH_ASSOC);
-
-$st = $pdo->prepare('
-INSERT INTO salaire (
-    date_salaire,
-    montant_versement,
-    taux_applique,
-    minimum_applique,
-    montant_salaire,
-    id_affectation,
-    id_parametre
-)
-VALUES (?, ?, ?, ?, ?, ?, ?)
-');
+$req = $pdo->prepare("
+    INSERT INTO affectation
+    (id_affectation, date_jour, id_tracteur, id_chauffeur)
+    VALUES (?, ?, ?, ?)
+");
 
 foreach ($affectations as $a) {
-
-    $date = $a['date_affectation'];
-    $versement = (int) $a['total_recette'];
-
-    // Recuperer les parametres applicables a cette date
-
-    $param = $pdo->prepare('
-        SELECT *
-        FROM parametre_salaire
-        WHERE date_debut <= ?
-        ORDER BY date_debut DESC
-        LIMIT 1
-    ');
-
-    $param->execute([$date]);
-    $p = $param->fetch(PDO::FETCH_ASSOC);
-
-    if (!$p) {
-        continue;
-    }
-
-    // Choisir le taux applicable
-
-    if ($versement >= $p['versement_minimum']) {
-        $taux = $p['taux_haut'];
-    } else {
-        $taux = $p['taux_bas'];
-    }
-
-    // Calcul du salaire
-
-    $montant = round($versement * $taux / 100);
-
-    $st->execute([
-        $date,
-        $versement,
-        $taux,
-        $p['versement_minimum'],
-        $montant,
-        $a['id_affectation'],
-        $p['id_parametre']
-    ]);
+    $req->execute($a);
 }
 
-// ==========================================
-// 5. FIN
-// ==========================================
+$interventions = [
+    [1, 1, 1, '2026-12-01 07:00', '2026-12-01 10:00', 150000, 30000],
+    [2, 1, 2, '2026-12-01 10:30', '2026-12-01 13:00', 100000, 25000],
 
-echo "Base de donnees creee avec succes !\n";
-echo "Fichier : database/app.sqlite\n";
+    [3, 2, 3, '2026-12-01 08:00', '2026-12-01 11:00', 120000, 28000],
+
+    [4, 3, 4, '2026-12-01 07:30', '2026-12-01 12:00', 250000, 50000],
+
+    [5, 4, 5, '2026-12-02 07:00', '2026-12-02 10:00', 230000, 45000],
+    [6, 4, 1, '2026-12-02 10:30', '2026-12-02 13:00', 90000, 20000],
+
+    [7, 5, 2, '2026-12-02 08:00', '2026-12-02 12:00', 210000, 40000],
+
+    [8, 6, 3, '2026-12-02 07:00', '2026-12-02 11:00', 180000, 35000],
+
+    [9, 7, 4, '2026-12-03 07:00', '2026-12-03 10:30', 260000, 48000],
+    [10, 7, 5, '2026-12-03 11:00', '2026-12-03 13:00', 80000, 18000],
+
+    [11, 8, 1, '2026-12-03 08:00', '2026-12-03 12:00', 240000, 42000],
+
+    [12, 9, 2, '2026-12-03 07:30', '2026-12-03 11:30', 190000, 38000]
+];
+
+$req = $pdo->prepare("
+    INSERT INTO intervention
+    (id_intervention, id_affectation, id_parcelle,
+     date_heure_debut, date_heure_fin, recette, montant_gasoil)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+");
+
+foreach ($interventions as $i) {
+    $req->execute($i);
+}
+
+$pannes = [
+    [1, '2026-12-04 08:00', '2026-12-05 17:00', 1],
+    [2, '2026-12-02 14:00', '2026-12-02 18:00', 3]
+];
+
+$req = $pdo->prepare("
+    INSERT INTO panne
+    (id_panne, date_debut, date_fin, id_tracteur)
+    VALUES (?, ?, ?, ?)
+");
+
+foreach ($pannes as $p) {
+    $req->execute($p);
+}
+
+$parametres = [
+    [1, '2026-12-01', 6, 20],
+    [2, '2026-12-03', 8, 25]
+];
+
+$req = $pdo->prepare("
+    INSERT INTO parametre_salaire
+    (id_parametre, date_debut, taux_bas, taux_haut)
+    VALUES (?, ?, ?, ?)
+");
+
+foreach ($parametres as $p) {
+    $req->execute($p);
+}
+
+$salaires = [
+    [1, 250000, 200000, 20, 50000, '2026-12-01', 1, 1],
+    [2, 120000, 180000, 6, 7200, '2026-12-01', 2, 1],
+    [3, 250000, 220000, 20, 50000, '2026-12-01', 3, 1],
+
+    [4, 320000, 180000, 20, 64000, '2026-12-02', 4, 1],
+    [5, 210000, 200000, 20, 42000, '2026-12-02', 5, 1],
+    [6, 180000, 220000, 6, 10800, '2026-12-02', 6, 1],
+
+    [7, 340000, 200000, 25, 85000, '2026-12-03', 7, 2],
+    [8, 240000, 220000, 25, 60000, '2026-12-03', 8, 2],
+    [9, 190000, 180000, 25, 47500, '2026-12-03', 9, 2]
+];
+
+$req = $pdo->prepare("
+    INSERT INTO salaire
+    (id_salaire, recette_journaliere, recette_minimum_appliquee,
+     taux_applique, montant_salaire, date_calcul,
+     id_affectation, id_parametre)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+");
+
+foreach ($salaires as $s) {
+    $req->execute($s);
+}
+
+echo "Base de données créée avec succès !";
 
 ?>
