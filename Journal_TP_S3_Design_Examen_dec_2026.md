@@ -20,7 +20,7 @@
 
 | Nom et prénom | Numéro d'étudiant | Adresse e-mail | Compte Git |
 |---|---|---|---|
-| Étudiant 1 | | | |
+| RANAIVO TIANA Riananiaina |ETU 004814 |anriarana@gmail.com |riana-svg1507 |
 | Étudiant 2 | | | |
 
 ---
