@@ -22,6 +22,20 @@ WHERE t.id_tracteur NOT IN (
     WHERE date(p.date_debut) < '2026-12-05'
     AND (
         p.date_fin IS NULL
-        OR date(p.date_fin) >= '2026-12-04'
+        OR date(p.date_fin) >= '2026-12-05'
     )
 );
+
+SELECT
+    c.id_chauffeur,
+    c.nom,
+    c.prenom,
+    a.date_jour,
+    s.recette_journaliere,
+    s.recette_minimum_appliquee,
+    s.taux_applique,
+    s.montant_salaire
+FROM salaire s
+JOIN affectation a ON s.id_affectation = a.id_affectation
+JOIN chauffeur c ON a.id_chauffeur = c.id_chauffeur
+ORDER BY a.date_jour, c.nom;
