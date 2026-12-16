@@ -11,3 +11,17 @@ FROM affectation a
 JOIN intervention i ON a.id_affectation = i.id_affectation
 GROUP BY a.date_jour
 ORDER BY a.date_jour;
+
+SELECT
+    t.id_tracteur,
+    t.numero
+FROM tracteur t
+WHERE t.id_tracteur NOT IN (
+    SELECT p.id_tracteur
+    FROM panne p
+    WHERE date(p.date_debut) < '2026-12-05'
+    AND (
+        p.date_fin IS NULL
+        OR date(p.date_fin) >= '2026-12-04'
+    )
+);
